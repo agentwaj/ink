@@ -4,12 +4,15 @@ import SwiftUI
 struct DrawingCanvas: View {
     @State private var drawingModel = DrawingModel()
     private let windowController: WindowController
+    private let screenFrame: CGRect
     @State private var isModifierPressed = false
     @State private var isDrawing = false
-    @State private var cursorPosition = CGPoint.zero
+    @State private var cursorPosition: CGPoint?
+    @State private var eventMonitors: [Any] = []
 
-    init(windowController: WindowController) {
+    init(windowController: WindowController, screenFrame: CGRect) {
         self.windowController = windowController
+        self.screenFrame = screenFrame
     }
 
     /// Only redraw while there is something on screen; idle frames would burn CPU for nothing
@@ -36,7 +39,7 @@ struct DrawingCanvas: View {
                     drawStroke(currentStrokePoints, opacity: 1.0, on: canvasContext)
 
                     // Render glow effect
-                    if isModifierPressed {
+                    if isModifierPressed, let cursorPosition {
                         drawGlowEffect(at: cursorPosition, time: currentTime.timeIntervalSinceReferenceDate, on: canvasContext)
                     }
                 }
@@ -68,12 +71,15 @@ struct DrawingCanvas: View {
                 case let .active(location):
                     cursorPosition = location
                 case .ended:
-                    break
+                    cursorPosition = nil
                 }
             }
         }
         .onAppear {
             startKeyMonitoring()
+        }
+        .onDisappear {
+            stopKeyMonitoring()
         }
     }
 
@@ -114,10 +120,11 @@ struct DrawingCanvas: View {
     }
 
     private func startKeyMonitoring() {
-        NSEvent.addGlobalMonitorForEvents(matching: [.flagsChanged]) { event in
+        let globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.flagsChanged]) { event in
             let optionShiftPressed = event.modifierFlags.contains([.option, .shift])
             if optionShiftPressed != isModifierPressed {
                 isModifierPressed = optionShiftPressed
+                cursorPosition = currentCursorPosition()
                 windowController.setIgnoreMouseEvents(!optionShiftPressed)
                 if !optionShiftPressed, isDrawing {
                     drawingModel.endStroke()
@@ -126,10 +133,11 @@ struct DrawingCanvas: View {
             }
         }
 
-        NSEvent.addLocalMonitorForEvents(matching: [.flagsChanged]) { event in
+        let localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.flagsChanged]) { event in
             let optionShiftPressed = event.modifierFlags.contains([.option, .shift])
             if optionShiftPressed != isModifierPressed {
                 isModifierPressed = optionShiftPressed
+                cursorPosition = currentCursorPosition()
                 windowController.setIgnoreMouseEvents(!optionShiftPressed)
                 if !optionShiftPressed, isDrawing {
                     drawingModel.endStroke()
@@ -138,5 +146,19 @@ struct DrawingCanvas: View {
             }
             return event
         }
+
+        eventMonitors = [globalMonitor, localMonitor].compactMap { $0 }
+    }
+
+    private func stopKeyMonitoring() {
+        eventMonitors.forEach(NSEvent.removeMonitor)
+        eventMonitors = []
+    }
+
+    /// The cursor in this canvas's coordinates, or nil if it's on another screen
+    private func currentCursorPosition() -> CGPoint? {
+        let location = NSEvent.mouseLocation
+        guard NSMouseInRect(location, screenFrame, false) else { return nil }
+        return CGPoint(x: location.x - screenFrame.minX, y: screenFrame.maxY - location.y)
     }
 }

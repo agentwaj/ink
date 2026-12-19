@@ -4,9 +4,9 @@ import SwiftUI
 final class OverlayWindow: NSWindow {
     private let mouseController = WindowController()
 
-    convenience init() {
+    convenience init(screen: NSScreen) {
         self.init(
-            contentRect: NSScreen.main?.frame ?? .zero,
+            contentRect: screen.frame,
             styleMask: [.borderless],
             backing: .buffered,
             defer: false
@@ -23,6 +23,7 @@ final class OverlayWindow: NSWindow {
         level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.maximumWindow)))
         backgroundColor = .clear
         isOpaque = false
+        isReleasedWhenClosed = false
         ignoresMouseEvents = true
         collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
 
@@ -34,7 +35,7 @@ final class OverlayWindow: NSWindow {
     }
 
     private func setupContent() {
-        let drawingCanvas = DrawingCanvas(windowController: mouseController)
+        let drawingCanvas = DrawingCanvas(windowController: mouseController, screenFrame: frame)
         let hostingView = NSHostingView(rootView: drawingCanvas)
         hostingView.frame = frame
         contentView = hostingView

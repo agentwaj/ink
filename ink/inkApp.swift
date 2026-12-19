@@ -3,11 +3,18 @@ import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var statusItem: NSStatusItem?
-    var overlayWindow: OverlayWindow?
+    var overlayWindows: [OverlayWindow] = []
 
     func applicationDidFinishLaunching(_: Notification) {
         setupStatusItem()
-        setupOverlayWindow()
+        setupOverlayWindows()
+
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(screensChanged),
+            name: NSApplication.didChangeScreenParametersNotification,
+            object: nil
+        )
 
         // Hide dock icon since we only want menu bar presence
         NSApp.setActivationPolicy(.accessory)
@@ -33,9 +40,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem?.menu = menu
     }
 
-    private func setupOverlayWindow() {
-        overlayWindow = OverlayWindow()
-        overlayWindow?.orderFront(nil)
+    private func setupOverlayWindows() {
+        for window in overlayWindows {
+            window.contentView = nil
+            window.close()
+        }
+
+        overlayWindows = NSScreen.screens.map { OverlayWindow(screen: $0) }
+        overlayWindows.forEach { $0.orderFront(nil) }
+    }
+
+    @objc private func screensChanged() {
+        // Also fires for changes that don't move or resize a screen, like the Dock hiding
+        guard overlayWindows.map(\.frame) != NSScreen.screens.map(\.frame) else { return }
+        setupOverlayWindows()
     }
 
     @objc private func quitApp() {
