@@ -1,39 +1,29 @@
-import Combine
-import SwiftUI
+import Foundation
+import Observation
 
-class DrawingModel: ObservableObject {
-    @Published var strokes: [DrawingStroke] = []
-    private var currentStroke: [CGPoint] = []
+@Observable
+final class DrawingModel {
+    private(set) var strokes: [DrawingStroke] = []
+    private(set) var currentStrokePoints: [CGPoint] = []
 
     func startStroke(at point: CGPoint) {
-        currentStroke = [point]
+        currentStrokePoints = [point]
     }
 
     func addPoint(_ point: CGPoint) {
-        currentStroke.append(point)
+        currentStrokePoints.append(point)
     }
 
     func endStroke() {
-        if !currentStroke.isEmpty {
-            let stroke = DrawingStroke(points: currentStroke, createdAt: Date())
-            strokes.append(stroke)
-            currentStroke = []
+        guard !currentStrokePoints.isEmpty else { return }
+
+        let stroke = DrawingStroke(points: currentStrokePoints, createdAt: Date())
+        strokes.append(stroke)
+        currentStrokePoints = []
+
+        // Remove the stroke once it has faded, so the canvas can go idle
+        DispatchQueue.main.asyncAfter(deadline: .now() + DrawingConstants.totalFadeTime) {
+            self.strokes.removeAll { $0.id == stroke.id }
         }
     }
-
-    func updateStrokes(at time: Date) {
-        DispatchQueue.main.async {
-            for i in self.strokes.indices.reversed() {
-                let age = time.timeIntervalSince(self.strokes[i].createdAt)
-                if age >= DrawingConstants.totalFadeTime {
-                    self.strokes.remove(at: i)
-                } else if age > DrawingConstants.fadeStartTime {
-                    let fadeProgress = (age - DrawingConstants.fadeStartTime) / (DrawingConstants.totalFadeTime - DrawingConstants.fadeStartTime)
-                    self.strokes[i].opacity = max(0, 1.0 - fadeProgress)
-                }
-            }
-        }
-    }
-
-    var currentStrokePoints: [CGPoint] { currentStroke }
 }

@@ -1,7 +1,6 @@
 import AppKit
-import Combine
 
-class WindowController: ObservableObject {
+final class WindowController {
     var ignoreMouseEventsCallback: ((Bool) -> Void)?
     private var previousActiveApp: NSRunningApplication?
 

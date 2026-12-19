@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 
 struct DrawingCanvas: View {
-    @StateObject private var drawingModel = DrawingModel()
-    @ObservedObject private var windowController: WindowController
+    @State private var drawingModel = DrawingModel()
+    private let windowController: WindowController
     @State private var isModifierPressed = false
     @State private var isDrawing = false
     @State private var cursorPosition = CGPoint.zero
@@ -12,20 +12,28 @@ struct DrawingCanvas: View {
         self.windowController = windowController
     }
 
+    /// Only redraw while there is something on screen; idle frames would burn CPU for nothing
+    private var isAnimating: Bool {
+        isModifierPressed || isDrawing || !drawingModel.strokes.isEmpty
+    }
+
     var body: some View {
+        // Read here rather than in the Canvas closure so the body tracks changes
+        let strokes = drawingModel.strokes
+        let currentStrokePoints = drawingModel.currentStrokePoints
+
         ZStack {
-            TimelineView(.periodic(from: .now, by: DrawingConstants.frameDuration)) { context in
+            TimelineView(.animation(minimumInterval: DrawingConstants.frameDuration, paused: !isAnimating)) { context in
                 Canvas { canvasContext, _ in
                     let currentTime = context.date
-                    drawingModel.updateStrokes(at: currentTime)
 
                     // Render completed strokes
-                    for stroke in drawingModel.strokes {
-                        drawStroke(stroke.points, opacity: stroke.opacity, on: canvasContext)
+                    for stroke in strokes {
+                        drawStroke(stroke.points, opacity: stroke.opacity(at: currentTime), on: canvasContext)
                     }
 
                     // Render current stroke
-                    drawStroke(drawingModel.currentStrokePoints, opacity: 1.0, on: canvasContext)
+                    drawStroke(currentStrokePoints, opacity: 1.0, on: canvasContext)
 
                     // Render glow effect
                     if isModifierPressed {
