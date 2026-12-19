@@ -32,11 +32,11 @@ struct DrawingCanvas: View {
 
                     // Render completed strokes
                     for stroke in strokes {
-                        drawStroke(stroke.points, opacity: stroke.opacity(at: currentTime), on: canvasContext)
+                        drawStroke(stroke.points, fadeProgress: stroke.fadeProgress(at: currentTime), on: canvasContext)
                     }
 
                     // Render current stroke
-                    drawStroke(currentStrokePoints, opacity: 1.0, on: canvasContext)
+                    drawStroke(currentStrokePoints, fadeProgress: 0, on: canvasContext)
 
                     // Render glow effect
                     if isModifierPressed, let cursorPosition {
@@ -83,7 +83,7 @@ struct DrawingCanvas: View {
         }
     }
 
-    private func drawStroke(_ points: [CGPoint], opacity: Double, on context: GraphicsContext) {
+    private func drawStroke(_ points: [CGPoint], fadeProgress: Double, on context: GraphicsContext) {
         guard points.count > 1 else { return }
 
         var path = Path()
@@ -96,9 +96,38 @@ struct DrawingCanvas: View {
         }
         path.addLine(to: points[points.count - 1])
 
-        context.stroke(path, with: .color(.green.opacity(opacity * 0.25)), style: DrawingConstants.strokeGlowStyle2)
-        context.stroke(path, with: .color(.green.opacity(opacity * 0.5)), style: DrawingConstants.strokeGlowStyle1)
-        context.stroke(path, with: .color(.green.opacity(opacity)), style: DrawingConstants.strokeStyle)
+        for (opacity, style) in [
+            (0.25, DrawingConstants.strokeGlowStyle2),
+            (0.5, DrawingConstants.strokeGlowStyle1),
+            (1.0, DrawingConstants.strokeStyle),
+        ] {
+            if fadeProgress == 0 {
+                context.stroke(path, with: .color(.green.opacity(opacity)), style: style)
+            } else {
+                drawTrail(path, opacity: opacity, fadeProgress: fadeProgress, style: style, on: context)
+            }
+        }
+    }
+
+    /// Fades a path from its start toward its end, like ink drying in the order it was drawn
+    private func drawTrail(_ path: Path, opacity: Double, fadeProgress: Double, style: StrokeStyle, on context: GraphicsContext) {
+        let softness = DrawingConstants.trailSoftness
+        let steps = DrawingConstants.trailSteps
+        let solidStart = fadeProgress * (1 + softness)
+
+        // Keep the drawn area constant with an all but invisible full path; as it shrinks, the stroke can jump sideways
+        context.stroke(path, with: .color(.green.opacity(0.002)), style: style)
+
+        // Stack ever shorter pieces, each weighted so the stack builds up evenly to full opacity
+        for step in 1 ... steps {
+            let start = solidStart - softness * (1 - Double(step) / Double(steps))
+            guard start < 1 else { break }
+
+            let opacityBelow = opacity * Double(step - 1) / Double(steps)
+            let opacityHere = opacity * Double(step) / Double(steps)
+            let stepOpacity = 1 - (1 - opacityHere) / (1 - opacityBelow)
+            context.stroke(path.trimmedPath(from: max(0, start), to: 1), with: .color(.green.opacity(stepOpacity)), style: style)
+        }
     }
 
     private func drawGlowEffect(at position: CGPoint, time: TimeInterval, on context: GraphicsContext) {

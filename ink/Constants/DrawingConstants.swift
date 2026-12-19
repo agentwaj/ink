@@ -6,6 +6,8 @@ enum DrawingConstants {
     static let strokeWidth: CGFloat = 2
     static let fadeStartTime: TimeInterval = 2.0
     static let totalFadeTime: TimeInterval = 3.0
+    static let trailSoftness: Double = 0.4 // Fraction of the stroke that is mid-fade
+    static let trailSteps = 16
     static let frameDuration: TimeInterval = 0.016 // 60fps
 
     static let glowPulseSpeed: Double = 4

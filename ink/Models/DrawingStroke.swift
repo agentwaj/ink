@@ -5,9 +5,10 @@ struct DrawingStroke: Identifiable {
     let points: [CGPoint]
     let createdAt: Date
 
-    func opacity(at time: Date) -> Double {
+    /// 0 while fully visible, 1 once completely faded
+    func fadeProgress(at time: Date) -> Double {
         let age = time.timeIntervalSince(createdAt)
-        let fadeProgress = (age - DrawingConstants.fadeStartTime) / (DrawingConstants.totalFadeTime - DrawingConstants.fadeStartTime)
-        return min(1, max(0, 1 - fadeProgress))
+        let progress = (age - DrawingConstants.fadeStartTime) / (DrawingConstants.totalFadeTime - DrawingConstants.fadeStartTime)
+        return min(1, max(0, progress))
     }
 }
