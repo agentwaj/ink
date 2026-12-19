@@ -83,9 +83,12 @@ struct DrawingCanvas: View {
         var path = Path()
         path.move(to: points[0])
 
-        for point in points.dropFirst() {
-            path.addLine(to: point)
+        // Curve through the midpoints so fast strokes look round instead of angular
+        for (point, next) in zip(points.dropFirst(), points.dropFirst(2)) {
+            let midpoint = CGPoint(x: (point.x + next.x) / 2, y: (point.y + next.y) / 2)
+            path.addQuadCurve(to: midpoint, control: point)
         }
+        path.addLine(to: points[points.count - 1])
 
         context.stroke(path, with: .color(.green.opacity(opacity * 0.25)), style: DrawingConstants.strokeGlowStyle2)
         context.stroke(path, with: .color(.green.opacity(opacity * 0.5)), style: DrawingConstants.strokeGlowStyle1)
