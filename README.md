@@ -13,5 +13,5 @@
 <p align="center">Pairs well with macOS Accessibility Zoom:</p>
 
 <p align="center">
-  <img width="800" height="600" alt="Demo" src="https://github.com/user-attachments/assets/3e5ed1fb-5088-4ef9-9ae3-fd6fc7d0a1d3" />
+  <img width="800" height="600" alt="Demo" src="https://github.com/user-attachments/assets/7084f53b-0527-494d-ab13-be8938f41e51" />
 </p>
