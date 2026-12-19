@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-class OverlayWindow: NSWindow {
+final class OverlayWindow: NSWindow {
     private let mouseController = WindowController()
 
     convenience init() {
